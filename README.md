@@ -17,7 +17,7 @@ GPU collector and CPU heat-map integration target Linux.
 
 ## Build and install
 
-Requirements: a C++11 compiler, Make, awk, and X11/XPM development headers and
+Requirements: a C++11 compiler with GNU extensions, Make, awk, and X11/XPM development headers and
 libraries. NVIDIA meters dynamically load the installed driver's NVML library;
 building does not require CUDA or NVIDIA development headers. Machines without
 NVML continue to display their ordinary system meters.

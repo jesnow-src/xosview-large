@@ -40,7 +40,7 @@ OBJS = Host.o \
 # Optional platform type
 
 ifeq ($(PLATFORM), linux)
-CXXFLAGS += -std=c++11
+CXXFLAGS += -std=gnu++11
 ARCH = $(shell uname -m)
 OBJS += cpuheatmeter.o \
 	sensorfieldmeter.o \
