@@ -46,6 +46,10 @@ public:
 
   virtual void checkResources( void );
 
+  // Return a preferred drawable height in pixels, or zero to use the
+  // ordinary equal-height meter layout.
+  virtual int preferredHeight( void ) const { return 0; }
+
   static double scaleValue( double value, char *scale, bool metric );
 
 protected:

@@ -391,6 +391,34 @@ unsigned long XWin::allocColor( const char *name ){
 }
 //-----------------------------------------------------------------------------
 
+bool XWin::queryColor( const char *name, XColor *color ){
+  XColor closest;
+
+  if (!color ||
+      XAllocNamedColor(display_, colormap(), name, &closest, color) == 0) {
+    std::cerr << "XWin::queryColor() : failed to alloc : "
+              << (name ? name : "(null)") << std::endl;
+    return false;
+  }
+  return true;
+}
+//-----------------------------------------------------------------------------
+
+unsigned long XWin::allocColorRGB(unsigned short red, unsigned short green,
+                                   unsigned short blue){
+  XColor color;
+  color.red = red;
+  color.green = green;
+  color.blue = blue;
+  color.flags = DoRed | DoGreen | DoBlue;
+  color.pad = 0;
+
+  if (XAllocColor(display_, colormap(), &color) == 0)
+    return foreground();
+  return color.pixel;
+}
+//-----------------------------------------------------------------------------
+
 void XWin::deleteEvent( XEvent &event ){
   if ( (event.xclient.message_type == wm_ ) &&
        ((unsigned)event.xclient.data.l[0] == wmdelete_) )

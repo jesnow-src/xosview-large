@@ -354,6 +354,12 @@ will use 'xosview@machine_name' for a title.  This resource overrides the
 default behavior.
 .RE
 
+xosview*hostname: \fITrue|False\fP
+.RS
+If True, display the local hostname as the first line inside the xosview
+window.  The default is True.
+.RE
+
 xosview*geometry: \fIgeometry_string\fP
 .RS
 This is a standard X geometry string that defines the size and location of
@@ -538,12 +544,75 @@ multiple CPUs.
 
 .uf cpu
 
-xosview*cpuFormat: (single, all, both or auto)
+xosview*cpuFormat: (single, all, both, auto or heat)
 .RS
 If `single', only a cumulative meter for all CPU usage is created.
 `all' creates a meter for each CPU, but no cumulative meter. `both'
 creates one cumulative meter and one for each CPU. `auto' makes a
-choice based on the number of CPUs found.
+choice based on the number of CPUs found. `heat' creates a scrolling
+utilization heat map with one row per CPU while retaining the overall
+used-percentage label.
+.RE
+
+xosview*cpuHeatLowColor, xosview*cpuHeatMiddleColor,
+xosview*cpuHeatHighColor
+.RS
+The low, middle, and high colors for the CPU utilization heat map. The
+default scale runs from aquamarine through yellow to red.
+.RE
+
+xosview*cpuHeatPixels
+.RS
+The number of vertical pixels allocated to each CPU row in heat-map mode.
+The default is automatic: two pixels through 40 logical CPUs, then one pixel.
+Set a numeric value to override this choice.
+.RE
+
+xosview*gpu: True (Linux NVIDIA)
+.RS
+Create utilization history and allocated/free VRAM meters for every supported
+physical NVIDIA GPU. NVML is loaded dynamically from the installed driver;
+CUDA development packages are not required. Missing or unsupported startup
+readings omit the affected meters. Later failures display gray samples.
+.RE
+
+xosview*gpuDevices: all
+.RS
+Select all physical GPUs, or a comma-separated list of NVML indices or complete
+GPU UUIDs without spaces. Indices match nvidia-smi. UUIDs provide persistent
+selection across reboots. MIG instances are not enumerated. CUDA_VISIBLE_DEVICES
+does not filter NVML devices; select allocated cards explicitly if necessary.
+.RE
+
+xosview*gpuGraph: True / xosview*gpuMemGraph: False
+.RS
+Choose history graphs or ordinary bars for GPU utilization and VRAM.
+gpuPriority (default 10) controls polling; gpuDecay defaults to False.
+Busy GPU samples use gpuBusyColor (green) below gpuWarnThreshold (30 percent),
+gpuWarnColor (yellow) through gpuCriticalThreshold (70 percent), and
+gpuCriticalColor (red) above it. History preserves each sample's color.
+gpuFreeColor defaults to aquamarine.
+.RE
+
+xosview*gpuMemProcesses: 4 / xosview*gpuMemProcessMin: 1
+.RS
+Color up to four largest GPU-memory users occupying at least one percent of
+total VRAM. The process limit is clamped to 0--4; zero omits application segments.
+gpuMemProcessColor1 through gpuMemProcessColor4 select the process colors.
+Slots remain assigned while a PID is selected, even when rankings change.
+Captions show process names and PIDs in segment order. Remaining used memory
+uses gpuMemUsedColor (seagreen). Missing process APIs fall back to aggregate
+memory without affecting the total used reading.
+.RE
+
+xosview*gpuMemDisplay: True / xosview*gpuMemDisplayColor: royalblue
+.RS
+Group recognized display servers and compositors into a dedicated DISPLAY
+segment before the four application slots, independent of their cutoff.
+gpuMemDisplayNames is a comma-separated list of exact executable basenames;
+defaults cover Xorg/Xwayland and common X11/Wayland compositors. Unknown names
+remain ordinary processes. Disable this resource and set gpuMemProcesses to
+zero for aggregate memory only.
 .RE
 
 xosview*cpuFields: USED/USR/NIC/SYS/INT/SI/HI/WIO/GST/NGS/STL/IDLE

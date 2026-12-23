@@ -35,6 +35,9 @@ public:
   void clear( int x, int y, int width, int height )
     { XClearArea( display_, window_, x, y, width, height, False ); }
   unsigned long allocColor( const char *name );
+  bool queryColor( const char *name, XColor *color );
+  unsigned long allocColorRGB( unsigned short red, unsigned short green,
+                               unsigned short blue );
   void setForeground( unsigned long pixelvalue )
     { XSetForeground( display_, gc_, pixelvalue ); }
   void setBackground( unsigned long pixelvalue )

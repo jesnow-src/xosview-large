@@ -1,187 +1,142 @@
-  To build xosview:
+Linux build and user guide
+=========================
 
-    Follow the instructions found in README.  In addition please consider
-    the following:
+Build and install
+-----------------
 
-      - The memory meter can now display shared memory correctly.
-        Unfortunatly, it needs more information than a "stock" linux
-        kernel provides to do this.  It can get this information with
-        the help of a kernel module (memstat.o) which is provided with
-        this release.  If this module is not loaded, then xosview will
-        not provide a "shared" memory field in the memory meter.
+From the application source directory (the directory containing Makefile):
 
-        The memstat module is now built by default if you are running a 2.0.x
-        or 2.2.x kernel.  Paal Beyer <pbeyer@online.no> provided code to make
-        it work under linux 2.1.  At the moment it seems that 2.1 is in a bit
-        of a transitory state as far as the proc filesystem goes.  So, the
-        memstat module is disabled by default for 2.1 kernels.  It has been
-        built under linux2.1.71.  If you do not want to build the memstat
-        module you can run configure with a '--disable-linux-memstat' switch.
-        At the moment this module will not work for the 2.4 kernels.
+    make PLATFORM=linux
+    make PLATFORM=linux install PREFIX="$HOME/.local"
 
-To install xosview:
+The build requires a C++ compiler, Make, awk, and the X11/XPM headers and
+libraries. No configure step or additional kernel module is required for the
+ordinary CPU, memory, disk and network meters. NVML is optional at runtime;
+neither a CUDA SDK nor NVIDIA development headers are needed to build.
 
-        If one installs xosview via the 'make install' target it will place
-     things in the following locations.  The binary (xosview) will be copied
-     to /usr/bin/X11/xosview and will be suid root.  If you do not want to
-     run xosview suid root (this will just disable the serial meters) you
-     can change the permissions to whatever you like.  The X defaults for
-     xosview (Xdefaults) are copied to /usr/lib/X11/app-defaults/XOsview.
+The default installation prefix is /usr/local; PREFIX selects another prefix.
+The Makefile installs bin/xosview, share/man/man1/xosview.1, a desktop entry,
+and an icon. It honors DESTDIR for staging. It does not install Xdefaults,
+change PATH, or set the executable setuid. For a user-prefix installation,
+ensure $HOME/.local/bin is in PATH. To run and read the exact installed manual:
 
-  To run xosview :
+    "$HOME/.local/bin/xosview" &
+    man "$HOME/.local/share/man/man1/xosview.1"
 
-      - The network meter has been changed from the way it behaved in
-        version 1.3.2.  It now displays the network usage in bytes / sec.
-        This is done by using the IP accounting features of the kernel.
-        Newer 2.1 series kernels contain this information in /proc/net/dev.
-        If you are running one of these kernels, xosview will use this
-        information and you will not need to read further in this section.
+The source desktop entry uses Exec=xosview. If the desktop session does not
+include the user prefix in PATH, edit the installed user desktop entry to use
+the absolute executable path. Preserve existing local files before replacing
+an installation. The normal monitoring meters and NVIDIA collector do not
+require sudo. Device permissions can still restrict individual readings.
 
-	NOTE (2.1+ series kernels): /proc/net/dev has the downside of
-	logging ANY packet passing on your interface, regardless of its
-	destination/source. This causes the network meter to report
-	non-zero traffic even if there are no in/outbound packets from the
-	machine. Ipchains provides a way to solve this, but it requires
-	xosview to access /proc/net/ip_fwchains, which requires root
-	privileges (i.e. it's bad).  If xosview is installed setuid root
-	it can access the ip_fwchains file: it'll then scan it for two
-	chains named "iacct" and "oacct" to determine traffic.
-	The chains are created with the following commands (you must
-	be root to execute this), where YOUR-IP is either your ip or
-	your hostname:
+X resources
+-----------
 
-ipchains -N iacct
-ipchains -N oacct
-ipchains -A iacct -s \! YOUR-IP -d YOUR-IP
-ipchains -A oacct -s YOUR-IP -d \! YOUR-IP
-ipchains -A input -j iacct
-ipchains -A output -j oacct
+Put preferences in ~/.Xdefaults on the machine running xosview. Xosview merges
+compiled defaults, application defaults, the display's X resource databases,
+the running user's ~/.Xdefaults, XENVIRONMENT, and command-line resources in
+that order, with later settings overriding earlier ones. In a forwarded
+session, resources from the workstation's display can therefore affect a
+remote meter even if the remote host has no ~/.Xdefaults file.
 
-	(these rules will also eliminate any traffic from your machine
-	to your machine).
+Examples:
 
-        If you are running an older 2.1 or 2.0 kernel then you must setup
-        ipaccounting to get the information for xosview.  In order for this
-        new network meter to function you must do the following for older
-        kernels:
+    xosview*hostname: True
+    xosview*cpuFormat: auto
+    xosview*cpuHeatPixels: auto
+    xosview*gpu: True
+    xosview*gpuDevices: all
 
-                  1 Make sure that IP accounting is enabled in your
-                    kernel.  This means you may need to rebuild it.
+To override a preference for one launch:
 
-                  2 Enable IP accounting for all IP packets into and out
-                    of your machine.  This is done by using a program called
-                    'ipfwadm'.  The example below is how I run ipfwadm to do
-                    this at boot time in my rc.local:
+    xosview -xrm '*cpuFormat: auto' &
 
-/sbin/ipfwadm -A -a -P all -S 192.168.0.3 -D 0/0
-/sbin/ipfwadm -A -a -P all -S 0/0 -D 192.168.0.3
+Hostname and CPU heat map
+------------------------
 
-        If you do not do these steps, you will still be able to use xosview.
-        You just will not be able to use the network meter.
+hostname enables the first-line hostname header. cpuFormat accepts single,
+all, both, auto and heat. With auto, machines above 20 logical CPUs use one
+history heat map, with a row per CPU and an aggregate percentage label.
+At 20 CPUs or below, auto retains the ordinary CPU-meter selection.
 
-      - The serial meter code in has been updated so that it
-        displays more useful information.  To do this xosview now looks
-        directly at a couple of the serial registers.  As a result of
-        this, xosview now need to be suid root in order to use the serial
-        meters.  If you try to use xosview with a serial meter enabled
-        and it is not suid root it will display a message to this effect
-        and exit.  A non suid version of xosview will still function
-        normally.  It just will not be able to run with the serial meters
-        toggled on.  I hope that at some point in the future the Linux
-        /proc filesystem will provide some more useful serial stats and
-        xosview will not have to be suid to get serial information.
+cpuHeatPixels defaults to auto: two pixels per CPU through 40 CPUs, one above
+40. A numeric value overrides this choice. cpuHeatLowColor,
+cpuHeatMiddleColor and cpuHeatHighColor define the 64-color utilization scale;
+the defaults run from aquamarine through yellow to red. This represents CPU
+activity, not physical temperature.
 
-      - The memory meter no longer displays shared memory by default.  The
-        information found in /proc/meminfo is not sufficient to figure out
-        what percentage of real memory is being used for 'shared'.  There
-        is a kernel module which comes with xosview that provides this
-        information.  It is found in the linux/memstat directory.  If this
-        module is loaded into the kernel, a new entry will show up in /proc
-        called /proc/memstat.  Xosview will display a shared memory field if
-        it finds this file (ie the memstat module is loaded).
+NVIDIA GPU meters
+-----------------
 
-      - If you have an SMP machine xosview will now show a seperate cpumeter
-        for each processor provided your kernel has support for this.  To
-        get this to work you will need Jerome Forissier's kernel patch which
-        modifies the proc filesystem to provide stats on a per processor basis.
-        You can find this patch at the following URL:
+If the installed driver provides libnvidia-ml.so.1, each supported physical
+card gets a GPU utilization history meter and a VRAM allocation bar. Indices
+in GPU0/VRAM0, GPU1/VRAM1, etc. match NVML/nvidia-smi indices. gpuDevices accepts
+all or comma-separated indices or complete GPU UUIDs without spaces. UUIDs
+provide persistent selection across reboots. gpu: False disables discovery.
 
-        http://www-isia.cma.fr/~forissie/smp_kernel_patch/
+GPU activity is green below 30%, yellow from 30% through 70%, and red above
+70%; idle stays aquamarine. History retains each sample's color. Resources:
 
-        These patches are only needed for 2.0 kernels.  Newer kernels
-        already have the patch.
+    xosview*gpuBusyColor: green
+    xosview*gpuWarnColor: yellow
+    xosview*gpuCriticalColor: red
+    xosview*gpuWarnThreshold: 30
+    xosview*gpuCriticalThreshold: 70
+    xosview*gpuFreeColor: aquamarine
+    xosview*gpuPriority: 10
+    xosview*gpuGraph: True
+    xosview*gpuMemGraph: False
+    xosview*gpuDecay: False
 
-      - Raidmeter notes from Thomas Waldmann:
+gpuPriority 10 polls once per second at the default ten samples per second.
+GPU utilization is busy time over the driver's sampling interval, not a
+fraction of theoretical FLOPS. VRAM measures allocated bytes, not memory-bus
+activity. Its numeric label is total allocated memory, including OTHER.
 
-        Linux now supports a RAID meter.  This meter is disabled by default
-        since a couple of kernel patches are currently required to get
-        it working.  It can be enabled via an X resource.
+VRAM segment order is DISPLAY, up to four selected application processes,
+OTHER, then FREE. DISPLAY groups recognized display servers/compositors
+without using an application slot or applying the application cutoff.
 
-        You need a kernel patched with raid0145-19990824 stuff AND
-        mdstat-tw1.diff.  xosview RAID display won't work without
-        mdstat-tw1.diff applied!
+    xosview*gpuMemDisplay: True
+    xosview*gpuMemDisplayColor: royalblue
+    xosview*gpuMemProcesses: 4
+    xosview*gpuMemProcessMin: 1
+    xosview*gpuMemProcessColor1: SkyBlue
+    xosview*gpuMemProcessColor2: yellow
+    xosview*gpuMemProcessColor3: orange
+    xosview*gpuMemProcessColor4: orchid
+    xosview*gpuMemUsedColor: seagreen
 
-        Because I didn't find out the kernel variable which holds the md device
-        count, you have to set it in the Xdefaults file (you don't need to
-        change it if you have 1 md device). If you know how to modify the
-        kernel to make this obsolete, please tell me!
+gpuMemDisplayNames lists exact executable basenames separated by commas;
+defaults recognize X/Xorg/Xwayland and common X11/Wayland compositors.
+gpuMemProcesses limits application colors to 0--4; gpuMemProcessMin is the
+minimum percentage of total card memory (default 1%). Colors stay with a PID
+while it remains selected, even when its ranking changes. Enable captions to
+see process names/PIDs in segment order. OTHER includes smaller applications
+and allocations not attributed to selected processes. To use aggregate VRAM
+only, set gpuMemProcesses: 0 and gpuMemDisplay: False.
 
-        Also there might be some redundant values in /proc/mdstat - I just
-        included everything that was there in old format.
+If process queries are unsupported, allocated memory falls back to OTHER.
+Missing NVML or unsupported startup readings omit the affected meters; later
+read failures show gray/unavailable samples, then recover when reads succeed.
+Discovery is at startup; restart xosview after device/driver changes.
 
-        linux/mdstat-tw1.diff
-          change /proc/mdstat to be more easily readable and parseable
+On clusters, run xosview on the allocated GPU compute node and forward X11 to
+the workstation. Readings describe the physical card, not just the current
+user or job. CUDA_VISIBLE_DEVICES does not filter NVML devices. MIG instances
+are not separately enumerated, and some physical-card readings under MIG may
+be unavailable. Select allocated GPUs explicitly when needed. Real four-A100
+verification remains pending; single-card hardware and simulated four-card
+collection/rendering have been tested.
 
-        RAID1 and RAID5 arrays will give a nice "working disk map" and
-        "resync status" display. When using a RAID1 or RAID5 array it is
-        very important to NOTICE a disk failure. If you don't notice it
-        because your system continues to work normally, you'll have a bad
-        day if the next disk fails...
+Other Linux meters and historical notes
+--------------------------------------
 
-        RAID0 won't give a senseful display because there is no "working
-        disk map" and there is no "resync status" at all. As RAID0 has no
-        redundancy you will for sure notice a disk failure (that's the
-        moment when all your data is gone and you need a backup tape), so
-        you maybe won't need xosview for that.
+The Linux MEM bar shows used, buffers, slab, cache and free memory. Its headline
+counts all non-free RAM, including caches. There is no single OS-only field:
+slab is kernel memory, while other kernel allocations share the used category.
 
-
-        The usual disclaimer
-        ====================
-
-        The patches work on my machine, but there's no guarantee at all.
-        Use on your OWN risk. If it breaks your RAID array, you own the parts.
-
-        What you need
-        =============
-
-        kernel source 2.2.11 or 2.2.12 or 2.2.13
-        (ftp.kernel.org/pub/linux/kernel/...)
-
-        kernel RAID patch raid0145-19990824-2.2.11 + corresponding raidtools
-        (ftp.kernel.org/pub/linux/daemons/raid/alpha/...)
-
-        Installation
-        ============
-
-        Kernel
-        ------
-
-        Unpack kernel source, patch it with the RAID patch (if you are using
-        kernel 2.2.12 or 2.2.13 you will get some warnings. Answer "n" for
-        any question.  You can ignore the warnings safely, you get them
-        because some stuff in the patch already IS in the kernel source).
-
-        Patch your kernel source with the mdstat-tw1.diff:
-
-        cd /usr/src/linux
-        patch -p1 <mdstat-tw1.diff
-
-        Compile / install kernel as usual.
-
-        Install raidtools source, compile it and install binaries.
-
-        Reboot.
-
-        cat /proc/mdstat to see new layout.
-
-Mike Romberg (mike.romberg@noaa.gov)
+See man xosview for the complete resource reference. The Xdefaults source file
+contains the compiled defaults. README.linux.historical preserves the old
+kernel-2.x, memstat, IP-accounting and RAID notes; those are not prerequisites
+or installation instructions for the current build.

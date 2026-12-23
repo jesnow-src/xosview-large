@@ -8,6 +8,8 @@
 #include "xosview.h"
 
 #include "loadmeter.h"
+#include "nvidiameter.h"
+#include "../cpuheatmeter.h"
 #include "cpumeter.h"
 #include "memmeter.h"
 #include "diskmeter.h"
@@ -48,30 +50,56 @@ void MeterMaker::makeMeters(void){
   // Standard meters (usually added, but users could turn them off)
   if (_xos->isResourceTrue("cpu")){
     bool single, both, all;
+    bool heat = false;
     unsigned int cpuCount = CPUMeter::countCPUs();
+    const char *format = _xos->getResource("cpuFormat");
 
-    single = (strncmp(_xos->getResource("cpuFormat"), "single", 2) == 0);
-    both = (strncmp(_xos->getResource("cpuFormat"), "both", 2) == 0);
-    all = (strncmp(_xos->getResource("cpuFormat"), "all", 2) == 0);
+    single = (strncmp(format, "single", 2) == 0);
+    both = (strncmp(format, "both", 2) == 0);
+    all = (strncmp(format, "all", 2) == 0);
+    heat = (strncmp(format, "heat", 4) == 0);
+    if (strncmp(format, "auto", 2) == 0 && cpuCount > 20)
+      heat = true;
 
-    if (strncmp(_xos->getResource("cpuFormat"), "auto", 2) == 0) {
-      if (cpuCount == 1 || cpuCount > 4) {
-	single = true;
-      } else {
-	all = true;
+    if (heat) {
+      push(new CPUHeatMeter(_xos));
+    } else {
+
+      if (strncmp(format, "auto", 2) == 0) {
+	if (cpuCount == 1 || cpuCount > 4) {
+	  single = true;
+	} else {
+	  all = true;
+	}
       }
-    }
 
-    if (single || both)
-      push(new CPUMeter(_xos, CPUMeter::cpuStr(0)));
+      if (single || both)
+	push(new CPUMeter(_xos, CPUMeter::cpuStr(0)));
 
-    if (all || both) {
-      for (unsigned int i = 1; i <= cpuCount; i++)
-	push(new CPUMeter(_xos, CPUMeter::cpuStr(i)));
+      if (all || both) {
+	for (unsigned int i = 1; i <= cpuCount; i++)
+	  push(new CPUMeter(_xos, CPUMeter::cpuStr(i)));
+      }
     }
   }
   if (_xos->isResourceTrue("mem"))
     push(new MemMeter(_xos));
+  if (_xos->isResourceTrue("gpu")) {
+    std::shared_ptr<NvidiaMonitor> monitor(new NvidiaMonitor);
+    const char *selection = _xos->getResource("gpuDevices");
+    std::string selected = std::string(",") + selection + ",";
+    for (const auto &device : monitor->devices()) {
+      if (strcmp(selection, "all") != 0 &&
+          selected.find("," + std::to_string(device.index) + ",") == std::string::npos &&
+          selected.find("," + device.uuid + ",") == std::string::npos)
+        continue;
+      double used, total;
+      if (monitor->sample(device, false, used, total))
+        push(new NvidiaMeter(_xos, monitor, device, false));
+      if (monitor->sample(device, true, used, total))
+        push(new NvidiaMeter(_xos, monitor, device, true));
+    }
+  }
   if (_xos->isResourceTrue("disk"))
       push(new DiskMeter(_xos, atof(_xos->getResource("diskBandwidth"))));
 

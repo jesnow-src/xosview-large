@@ -40,8 +40,10 @@ OBJS = Host.o \
 # Optional platform type
 
 ifeq ($(PLATFORM), linux)
+CXXFLAGS += -std=c++11
 ARCH = $(shell uname -m)
-OBJS += sensorfieldmeter.o \
+OBJS += cpuheatmeter.o \
+	sensorfieldmeter.o \
 	linux/MeterMaker.o \
 	linux/btrymeter.o \
 	linux/cpumeter.o \
@@ -59,6 +61,9 @@ OBJS += sensorfieldmeter.o \
 	linux/swapmeter.o \
 	linux/wirelessmeter.o \
 	linux/acpitemp.o
+OBJS += linux/cpuheatmeter.o
+OBJS += linux/nvidiamonitor.o linux/nvidiameter.o
+LDLIBS += -ldl
 ifeq ($(findstring 86,$(ARCH)),86)
 OBJS += linux/coretemp.o
 endif

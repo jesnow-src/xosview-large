@@ -173,11 +173,15 @@ void XOSView::figureSize ( void ) {
 
     yoff_ = caption_ ? textHeight() + textHeight() / 4 : 0;
   }
+  if (showHostname_)
+    hostnameHeight_ = textHeight() + textHeight() / 4;
+  else
+    hostnameHeight_ = 0;
   static int firsttime = 1;
   if (firsttime) {
     firsttime = 0;
     width_ = findx();
-    height_ = findy();
+    height_ = findy() + hostnameHeight_;
   }
   else
   {
@@ -231,10 +235,30 @@ int XOSView::findx( void ){
 }
 
 int XOSView::findy( void ){
-  if ( legend_ )
-    return 10 + textHeight() * nummeters_ * ( caption_ ? 2 : 1 );
+  int ordinary = legend_
+    ? 10 + textHeight() * nummeters_ * ( caption_ ? 2 : 1 )
+    : 15 * nummeters_;
 
-  return 15 * nummeters_;
+  if (nummeters_ == 0)
+    return ordinary;
+
+  // Preserve the historical equal-height layout for ordinary meters, while
+  // allowing a meter such as the CPU heat map to request additional height.
+  int spacing = vspacing_ + 1;
+  int overhead = 2 * vmargin_ + hostnameHeight_
+               + (nummeters_ - 1) * spacing + nummeters_ * yoff_;
+  int ordinaryTotal = ordinary + hostnameHeight_;
+  int ordinaryHeight = (ordinaryTotal - overhead) / nummeters_;
+  ordinaryHeight = MAX(2, ordinaryHeight);
+
+  int desired = overhead;
+  MeterNode *tmp = meters_;
+  while (tmp != NULL) {
+    int requested = tmp->meter_->preferredHeight();
+    desired += requested > 0 ? requested : ordinaryHeight;
+    tmp = tmp->next_;
+  }
+  return desired - hostnameHeight_;
 }
 
 void XOSView::checkOverallResources() {
@@ -243,6 +267,10 @@ void XOSView::checkOverallResources() {
   //  Set 'off' value.  This is not necessarily a default value --
   //    the value in the defaultXResourceString is the default value.
   usedlabels_ = legend_ = caption_ = 0;
+  showHostname_ = isResourceTrue("hostname");
+  if (gethostname(hostname_, sizeof(hostname_) - 1) != 0)
+    snprintf(hostname_, sizeof(hostname_), "unknown");
+  hostname_[sizeof(hostname_) - 1] = '\0';
 
   setFont();
 
@@ -277,22 +305,34 @@ void  XOSView::resize( void ){
   int rightmargin = hmargin_;
   int newwidth = width_ - xoff_ - rightmargin;
 
-  int newheight =
-        (height_ -
-         (topmargin + topmargin + (nummeters_-1)*spacing + nummeters_*yoff_)
-        ) / nummeters_;
-  newheight = (newheight >= 2) ? newheight : 2;
+  int contentHeight = height_ -
+        (topmargin + topmargin + hostnameHeight_ +
+         (nummeters_-1)*spacing + nummeters_*yoff_);
+  int fixedHeight = 0;
+  int flexibleMeters = 0;
+  MeterNode *scan = meters_;
+  while (scan != NULL) {
+    int requested = scan->meter_->preferredHeight();
+    if (requested > 0)
+      fixedHeight += requested;
+    else
+      flexibleMeters++;
+    scan = scan->next_;
+  }
+  int flexibleHeight = flexibleMeters > 0
+    ? (contentHeight - fixedHeight) / flexibleMeters : 0;
+  flexibleHeight = (flexibleHeight >= 2) ? flexibleHeight : 2;
 
-
-  int counter = 1;
+  int currentY = topmargin + hostnameHeight_;
   MeterNode *tmp = meters_;
   while ( tmp != NULL ) {
+    int requested = tmp->meter_->preferredHeight();
+    int meterHeight = requested > 0 ? requested : flexibleHeight;
+    currentY += yoff_;
     tmp->meter_->resize( xoff_,
-                         topmargin + counter*yoff_ + (counter-1)*(newheight+spacing),
-                        newwidth, newheight );
+                         currentY, newwidth, meterHeight );
     tmp = tmp->next_;
-
-    counter++;
+    currentY += meterHeight + spacing;
   }
 }
 
@@ -313,6 +353,9 @@ void XOSView::draw(void) {
 
     XOSDEBUG("Doing draw.\n");
     clear();
+
+    if (showHostname_)
+      drawString(1, textAscent(), hostname_);
 
     while (tmp != NULL) {
       tmp->meter_->draw();

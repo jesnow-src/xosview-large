@@ -49,6 +49,9 @@ protected:
   MeterNode *meters_;
 
   int caption_, legend_, xoff_, yoff_, nummeters_, usedlabels_;
+  int showHostname_;
+  int hostnameHeight_;
+  char hostname_[256];
   int hmargin_, vmargin_, vspacing_;
   unsigned long sleeptime_, usleeptime_;
 

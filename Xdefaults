@@ -5,6 +5,7 @@
 !xosview*title:
 !xosview*geometry:           +5+5
 !xosview*display:
+xosview*hostname:           True
 xosview*captions:           True
 xosview*labels:             True
 xosview*meterLabelColor:    wheat
@@ -66,7 +67,36 @@ xosview*cpuPriority:        1
 xosview*cpuDecay:           True
 xosview*cpuGraph:           True
 xosview*cpuUsedFormat:	    percent
-xosview*cpuFormat:          auto   ! single, all, auto or both
+xosview*cpuFormat:          auto   ! single, all, auto, both, or heat; auto uses heat above 20 CPUs
+xosview*cpuHeatLowColor:    aquamarine
+xosview*cpuHeatMiddleColor: yellow
+xosview*cpuHeatHighColor:   red
+xosview*cpuHeatPixels:      auto ! two pixels through 40 CPUs, one above; numeric values override
+
+! Linux NVIDIA meters (omitted without NVML or supported readings)
+xosview*gpu:                True
+xosview*gpuDevices:         all
+! gpuDevices: all, or comma-separated NVML indices/UUIDs (no spaces)
+xosview*gpuBusyColor:       green
+xosview*gpuWarnColor:       yellow
+xosview*gpuCriticalColor:   red
+xosview*gpuWarnThreshold:   30
+xosview*gpuCriticalThreshold: 70
+xosview*gpuMemUsedColor:    seagreen
+xosview*gpuMemDisplay:      True
+xosview*gpuMemDisplayColor: royalblue
+xosview*gpuMemDisplayNames: X,Xorg,Xwayland,kwin_x11,kwin_wayland,gnome-shell,sway,weston,Hyprland,wayfire,labwc,cage,river,picom,compton
+xosview*gpuMemProcesses:    4
+xosview*gpuMemProcessMin:   1
+xosview*gpuMemProcessColor1: SkyBlue
+xosview*gpuMemProcessColor2: yellow
+xosview*gpuMemProcessColor3: orange
+xosview*gpuMemProcessColor4: orchid
+xosview*gpuFreeColor:       aquamarine
+xosview*gpuPriority:        10
+xosview*gpuDecay:           False
+xosview*gpuGraph:           True
+xosview*gpuMemGraph:        False
 
 ! Memory Meter Resources
 ! Not all of these are used by a specific platform.
@@ -289,4 +319,3 @@ xosview*bsdsensorUsedFormat:     float
 ! xosview*bsdsensor1:              it0.temp1
 ! xosview*bsdsensorLabel1:         CPU0
 ! xosview*bsdsensorHigh1:          100
-

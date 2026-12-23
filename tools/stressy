@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Small user-space CPU load generator for xosview testing.
+
+Usage: stressy [LOAD] [DURATION] [CORES]
+       stressy 50% 10s allc
+       stressy 50% 10s 5c
+       stressy 80%
+
+Runs ramp up and down over two seconds each (or half the run when shorter).
+"""
+
+import multiprocessing as mp
+import os
+import re
+import random
+import sys
+import time
+
+
+def usage() -> None:
+    print("usage: stressy [LOAD] [DURATION] [CORES]", file=sys.stderr)
+    print("example: stressy 50% 10s allc", file=sys.stderr)
+    print("defaults: 50% for 10s on all logical CPUs", file=sys.stderr)
+    raise SystemExit(2)
+
+
+def parse_load(value: str) -> int:
+    if not value.endswith("%"):
+        usage()
+    try:
+        load = int(value[:-1])
+    except ValueError:
+        usage()
+    if not 1 <= load <= 100:
+        usage()
+    return load
+
+
+def parse_duration(value: str) -> float:
+    if not re.fullmatch(r"(?:[0-9]+(?:\.[0-9]*)?)s", value):
+        usage()
+    duration = float(value[:-1])
+    if duration <= 0:
+        usage()
+    return duration
+
+
+def parse_cores(value: str) -> int:
+    if value == "allc":
+        return os.cpu_count() or 1
+    match = re.fullmatch(r"([0-9]+)c", value)
+    if match is None:
+        usage()
+    cores = int(match.group(1))
+    if cores < 1:
+        usage()
+    return cores
+
+
+def worker(load: int, duration: float) -> None:
+    period = 0.1
+    ramp = min(2.0, duration / 2.0)
+    started = time.monotonic()
+    while True:
+        elapsed = time.monotonic() - started
+        if elapsed >= duration:
+            return
+        if ramp > 0.0:
+            envelope = min(1.0, elapsed / ramp,
+                           max(0.0, (duration - elapsed) / ramp))
+        else:
+            envelope = 1.0
+        # Vary each worker independently so the aggregate looks less synthetic.
+        jitter = random.uniform(-5.0, 5.0) * envelope
+        jittered_load = max(0.0, min(100.0, load * envelope + jitter))
+        busy = period * jittered_load / 100.0
+        start = time.perf_counter()
+        deadline = start + busy
+        while time.perf_counter() < deadline:
+            pass
+        remaining = period - (time.perf_counter() - start)
+        if remaining > 0:
+            time.sleep(remaining)
+
+
+def main() -> None:
+    load = 50
+    duration = 10.0
+    cores = os.cpu_count() or 1
+    seen = set()
+    for argument in sys.argv[1:]:
+        if argument.endswith("%"):
+            kind = "load"
+            value = parse_load(argument)
+            load = value
+        elif argument.endswith("s"):
+            kind = "duration"
+            value = parse_duration(argument)
+            duration = value
+        elif argument == "allc" or argument.endswith("c"):
+            kind = "cores"
+            value = parse_cores(argument)
+            cores = value
+        else:
+            usage()
+        if kind in seen:
+            usage()
+        seen.add(kind)
+    context = mp.get_context("fork")
+    processes = [context.Process(target=worker, args=(load, duration))
+                 for _ in range(cores)]
+    for process in processes:
+        process.start()
+    try:
+        time.sleep(duration)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        for process in processes:
+            process.terminate()
+        for process in processes:
+            process.join()
+
+
+if __name__ == "__main__":
+    main()
